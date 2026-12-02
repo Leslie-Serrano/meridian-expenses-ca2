@@ -1,0 +1,151 @@
+name: Security Testing Pipeline
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    name: Security Gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+
+      # Download repository source code
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Configure Python environment
+      - name: Set up Python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.13'
+
+      # Install application and security dependencies
+      - name: Install dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install -r requirements-dev.txt
+          python -m pip check
+
+      # Prepare security report directory
+      - name: Create reports directory
+        run: mkdir -p reports
+
+      # SAST - Generate complete Bandit report
+      - name: Bandit security report
+        run: |
+          python -m bandit app.py seed.py \
+            --exit-zero \
+            -f json \
+            -o reports/bandit.json
+
+      # SAST - Block medium and high severity findings
+      - name: Bandit security gate
+        id: sast
+        continue-on-error: true
+        run: python -m bandit app.py seed.py -ll
+
+      # SCA - Detect vulnerable application dependencies
+      - name: Dependency vulnerability scanning
+        id: sca
+        continue-on-error: true
+        run: |
+          python -m pip_audit \
+            -r requirements.txt \
+            -f json \
+            -o reports/pip-audit.json
+
+      # Secret detection - Scan current source files
+      - name: Gitleaks source scanning
+        id: secrets
+        continue-on-error: true
+        run: |
+          docker run --rm \
+            -v "$PWD:/repo" \
+            ghcr.io/gitleaks/gitleaks@sha256:b109bc5f8f76a38196a3e413704fc5b9e3c32360bce4e4b603bd6f45b3721dbb \
+            dir /repo \
+            --config /repo/.gitleaks.toml \
+            --redact \
+            --report-format json \
+            --report-path /repo/reports/gitleaks.json
+
+      # Secret detection - Scan Git history
+      - name: Gitleaks history scanning
+        id: history
+        continue-on-error: true
+        run: |
+          docker run --rm \
+            -e GIT_CONFIG_COUNT=1 \
+            -e GIT_CONFIG_KEY_0=safe.directory \
+            -e GIT_CONFIG_VALUE_0=/repo \
+            -v "$PWD:/repo" \
+            ghcr.io/gitleaks/gitleaks@sha256:b109bc5f8f76a38196a3e413704fc5b9e3c32360bce4e4b603bd6f45b3721dbb \
+            git /repo \
+            --config /repo/.gitleaks.toml \
+            --redact \
+            --log-opts="--all" \
+            --report-format json \
+            --report-path /repo/reports/gitleaks-history.json
+
+      # Create a fresh database with synthetic data
+      - name: Initialise test database
+        run: python seed.py
+
+      # Execute custom security tests
+      - name: Run custom security tests
+        id: tests
+        continue-on-error: true
+        run: |
+          python -m pytest tests/ -v \
+            --junitxml=reports/pytest-security.xml
+
+      # Preserve reports even if security checks fail
+      - name: Upload security reports
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: security-reports
+          path: reports/
+          retention-days: 30
+          if-no-files-found: warn
+
+      # Enforce the final security gate
+      - name: Evaluate security thresholds
+        if: always()
+        env:
+          SAST_RESULT: ${{ steps.sast.outcome }}
+          SCA_RESULT: ${{ steps.sca.outcome }}
+          SECRETS_RESULT: ${{ steps.secrets.outcome }}
+          HISTORY_RESULT: ${{ steps.history.outcome }}
+          TESTS_RESULT: ${{ steps.tests.outcome }}
+        run: |
+          echo "Bandit: $SAST_RESULT"
+          echo "pip-audit: $SCA_RESULT"
+          echo "Gitleaks source: $SECRETS_RESULT"
+          echo "Gitleaks history: $HISTORY_RESULT"
+          echo "pytest: $TESTS_RESULT"
+
+          if [[ "$SAST_RESULT" != "success" ||
+                "$SCA_RESULT" != "success" ||
+                "$SECRETS_RESULT" != "success" ||
+                "$HISTORY_RESULT" != "success" ||
+                "$TESTS_RESULT" != "success" ]]; then
+
+            echo "SECURITY GATE FAILED"
+            exit 1
+          fi
+
+          echo "SECURITY GATE PASSED"
