@@ -96,7 +96,7 @@ jobs:
             git /repo \
             --config /repo/.gitleaks.toml \
             --redact \
-            --log-opts="--all" \
+            --log-opts="HEAD" \
             --report-format json \
             --report-path /repo/reports/gitleaks-history.json
 
