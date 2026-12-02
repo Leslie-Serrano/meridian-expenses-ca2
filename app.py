@@ -32,7 +32,9 @@ from flask import (
 from werkzeug.security import check_password_hash
 
 app = Flask(__name__)
-app.secret_key = os.environ["MERIDIAN_SECRET_KEY"]          # Loaded from an environment variable
+# Intentionally insecure configuration for CA2 laboratory demonstration.
+# Synthetic value only. Never use in production.
+app.secret_key = "CA2-DEMO-NOT-A-REAL-SECRET"
 DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "expenses.db")
 
 
