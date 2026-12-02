@@ -1,0 +1,21 @@
+title = "Meridian Expenses Security Pipeline"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Exclude generated files and virtual environment"
+paths = [
+    '''(^|[\\/])\.venv([\\/]|$)''',
+    '''(^|[\\/])__pycache__([\\/]|$)''',
+    '''(^|[\\/])reports([\\/]|$)''',
+    '''\.db$''',
+    '''\.pyc$'''
+]
+[[rules]]
+id = "flask-hardcoded-secret-key"
+description = "Hardcoded Flask secret key"
+regex = '''(?i)secret_key\s*=\s*["']([^"'\r\n]+)["']'''
+secretGroup = 1
+keywords = ["secret_key"]
+tags = ["flask", "secret", "CWE-798"]

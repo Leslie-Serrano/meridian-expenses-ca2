@@ -1,0 +1,60 @@
+
+<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Meridian Expenses</title>
+
+    <style>
+        body {
+            font: 15px system-ui;
+            margin: 2rem auto;
+            max-width: 52rem;
+            color: #111;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+
+        td, th {
+            border-bottom: 1px solid #ddd;
+            padding: .45rem;
+            text-align: left;
+        }
+
+        nav {
+            margin-bottom: 1.5rem;
+        }
+
+        nav a {
+            margin-right: 1rem;
+        }
+
+        .err {
+            color: #b00;
+        }
+    </style>
+</head>
+
+<body>
+
+<nav>
+    {% if session.get("uid") %}
+
+        <a href="{{ url_for('index') }}">Claims</a>
+
+        {% if session.get("role") == "admin" %}
+            <a href="{{ url_for('admin_users') }}">Users</a>
+        {% endif %}
+
+        <a href="{{ url_for('logout') }}">Log out</a>
+
+    {% endif %}
+</nav>
+
+{% block body %}{% endblock %}
+
+</body>
+</html>

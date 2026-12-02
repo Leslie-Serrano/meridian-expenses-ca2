@@ -1,0 +1,33 @@
+# Python virtual environment
+.venv/
+venv/
+
+# Python generated files
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Environment variables and secrets
+.env
+.env.*
+
+# Generated databases
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Generated security reports
+reports/
+
+# IDE configuration
+.vscode/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+# Legacy CA1 testing files
+/test_csrf.py
+/test_prefs.py
+/test_prefs_csrf.py
+/traversal_test.txt
